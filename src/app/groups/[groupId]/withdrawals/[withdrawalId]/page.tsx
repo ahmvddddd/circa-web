@@ -255,7 +255,7 @@ export default function WithdrawalDetailsPage() {
 
   const canTakeReviewAction =
     canReviewWithdrawal &&
-    (withdrawal.user_permissions?.can_approve ?? true);
+    (withdrawal.user_permissions?.can_approve ?? false);
 
   return (
     <AppShell title={`Withdrawal: ${withdrawal.id}`} subtitle="Withdrawal Request Details">
