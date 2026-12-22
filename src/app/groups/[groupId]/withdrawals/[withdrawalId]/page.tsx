@@ -4,6 +4,9 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect, useCallback, useRef } from "react";
 import AppShell from "@/components/layout/AppShell";
+import WithdrawalReviewDialog, {
+  ReviewActionType,
+} from "@/components/withdrawals/WithdrawalReviewDialog";
 import { withdrawalsService } from "@/lib/services/withdrawalsService";
 import { ApiError } from "@/lib/api/error-handler";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -71,6 +74,7 @@ export default function WithdrawalDetailsPage() {
   const [withdrawal, setWithdrawal] = useState<Withdrawal | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<PageError>(null);
+  const [reviewAction, setReviewAction] = useState<ReviewActionType | null>(null);
 
   const requestSeqRef = useRef<number>(0);
 
@@ -254,8 +258,7 @@ export default function WithdrawalDetailsPage() {
   const approvalHistory = withdrawal.approvals?.history ?? [];
 
   const canTakeReviewAction =
-    canReviewWithdrawal &&
-    (withdrawal.user_permissions?.can_approve ?? false);
+    canReviewWithdrawal && (withdrawal.user_permissions?.can_approve ?? false);
 
   return (
     <AppShell title={`Withdrawal: ${withdrawal.id}`} subtitle="Withdrawal Request Details">
@@ -272,29 +275,25 @@ export default function WithdrawalDetailsPage() {
               </span>
             </div>
 
-            {/* Action Buttons: Only rendered for OWNER or TREASURER; navigate to approve page */}
+            {/* Action Buttons: Only rendered for OWNER or TREASURER; opens dynamic review dialog */}
             {isPending && canReviewWithdrawal && (
               <div className="flex items-center gap-2">
                 {canTakeReviewAction ? (
                   <>
-                    <Link href={`/groups/${groupId}/withdrawals/${withdrawal.id}/approve`}>
-                      <button
-                        type="button"
-                        className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
-                      >
-                        Approve
-                      </button>
-                    </Link>
-                    <Link
-                      href={`/groups/${groupId}/withdrawals/${withdrawal.id}/approve?action=reject`}
+                    <button
+                      type="button"
+                      onClick={() => setReviewAction("approve")}
+                      className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
                     >
-                      <button
-                        type="button"
-                        className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
-                      >
-                        Reject
-                      </button>
-                    </Link>
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReviewAction("decline")}
+                      className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                    >
+                      Decline
+                    </button>
                   </>
                 ) : (
                   <>
@@ -312,7 +311,7 @@ export default function WithdrawalDetailsPage() {
                       title="You have already voted on this request"
                       className="h-8 px-3 rounded-md bg-muted text-muted-foreground text-xs font-semibold cursor-not-allowed border border-border"
                     >
-                      Reject
+                      Decline
                     </button>
                   </>
                 )}
@@ -449,6 +448,15 @@ export default function WithdrawalDetailsPage() {
           <span className="font-mono">ID: {withdrawal.id}</span>
         </div>
       </div>
+
+      <WithdrawalReviewDialog
+        isOpen={reviewAction !== null}
+        actionType={reviewAction}
+        groupId={groupId}
+        withdrawal={withdrawal}
+        onClose={() => setReviewAction(null)}
+        onSuccess={fetchWithdrawalDetail}
+      />
     </AppShell>
   );
 }

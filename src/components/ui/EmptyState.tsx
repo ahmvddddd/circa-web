@@ -1,4 +1,4 @@
-//src/components/ui/EmptyState.tsx
+// src/components/ui/EmptyState.tsx
 "use client";
 
 import React from "react";
@@ -11,6 +11,7 @@ type EmptyStateProps = {
   icon?: LucideIcon;
   actionLabel?: string;
   actionHref?: string;
+  onAction?: () => void;
 };
 
 export default function EmptyState({
@@ -19,6 +20,7 @@ export default function EmptyState({
   icon: Icon,
   actionLabel,
   actionHref,
+  onAction,
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-16 px-4 rounded-xl border border-border bg-surface/70">
@@ -36,9 +38,22 @@ export default function EmptyState({
         </p>
       )}
 
-      {actionLabel && actionHref && (
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-4 h-8 px-4 rounded-full bg-primary hover:bg-primary/90 text-white text-[11px] font-bold transition active:scale-95"
+        >
+          {actionLabel}
+        </button>
+      )}
+
+      {actionLabel && !onAction && actionHref && (
         <Link href={actionHref} className="mt-4">
-          <button className="h-8 px-4 rounded-full bg-primary hover:bg-primary/90 text-white text-[11px] font-bold transition active:scale-95">
+          <button
+            type="button"
+            className="h-8 px-4 rounded-full bg-primary hover:bg-primary/90 text-white text-[11px] font-bold transition active:scale-95"
+          >
             {actionLabel}
           </button>
         </Link>

@@ -2,6 +2,11 @@
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
 import { Withdrawal } from "@/lib/withdrawals";
+import {
+  withdrawalActionsService,
+  ApproveWithdrawalResponse,
+  DeclineWithdrawalResponse,
+} from "@/lib/services/withdrawalActionsService";
 
 export interface PaginationMeta {
   page: number;
@@ -64,13 +69,6 @@ export const withdrawalsService = {
     await apiClient(
       ENDPOINTS.TRANSACTIONS.DECLINE_WITHDRAWAL(withdrawalId),
       { method: "PATCH" }
-    );
-  },
-
-  async rejectWithdrawal(groupId: string, withdrawalId: string): Promise<void> {
-    await apiClient(
-      ENDPOINTS.TRANSACTIONS.REJECT_WITHDRAWAL(groupId, withdrawalId),
-      { method: "POST" }
     );
   },
 };

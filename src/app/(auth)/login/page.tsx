@@ -1,10 +1,12 @@
 // src/app/(auth)/login/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import AuthShell from "@/components/layout/AuthShell";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import clsx from "clsx";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/hooks/useAuth";
 
 type PageError = "INVALID_CREDENTIALS" | "FAILED" | null;
@@ -15,6 +17,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<PageError>(null);
 
@@ -22,6 +25,10 @@ export default function LoginPage() {
   useEffect(() => {
     initializeAuth();
   }, [initializeAuth]);
+
+  const togglePasswordVisibility = useCallback(() => {
+    setShowPassword((prev) => !prev);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -53,91 +60,127 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4">
-        <div className="w-full max-w-[420px]">
-          {/* Header */}
-          <header className="flex flex-col items-center pb-8">
-            <div className="flex items-center gap-3">
-              <h2 className="text-xl font-bold tracking-tight">Circa</h2>
-            </div>
-          </header>
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-background px-4 py-10">
+        <div className="w-full max-w-md rounded-xl border border-border bg-surface overflow-hidden shadow-sm">
+          <div className="border-b border-border bg-muted/40 px-5 py-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Circa
+            </p>
+            <h1 className="text-lg font-bold text-foreground">Welcome Back</h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Log in to manage your group transactions.
+            </p>
+          </div>
 
-          {/* Card */}
-          <section className="rounded-xl border border-border bg-muted p-8 space-y-8">
-            <div className="text-center">
-              <h1 className="text-xl font-bold leading-tight">Welcome Back</h1>
-              <p className="text-sm text-gray-500">
-                Log in to manage your group transactions.
-              </p>
+          <form onSubmit={handleSubmit} className="px-5 py-5 space-y-4">
+            <div>
+              <label
+                htmlFor="login-email"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1"
+              >
+                Email Address
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                disabled={isSubmitting}
+                style={{
+                  backgroundColor: "var(--background)",
+                  borderColor: "var(--primary)",
+                  color: "var(--foreground)",
+                  boxShadow: "0 0 0 1000px var(--background) inset",
+                  WebkitTextFillColor: "var(--foreground)",
+                }}
+                className="w-full h-9 rounded-lg border px-3 text-xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Email */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="h-12 w-full rounded-lg border border-border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                />
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="login-password"
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                  Password
+                </label>
+                <Link
+                  href="#"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Forgot password?
+                </Link>
               </div>
-
-              {/* Password */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium">Password</label>
-                  <Link
-                    href="#"
-                    className="text-xs text-primary hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
+              <div className="relative flex items-center">
                 <input
-                  type="password"
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="h-12 w-full rounded-lg border border-border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  disabled={isSubmitting}
+                  style={{
+                    backgroundColor: "var(--background)",
+                    borderColor: "var(--primary)",
+                    color: "var(--foreground)",
+                    boxShadow: "0 0 0 1000px var(--background) inset",
+                    WebkitTextFillColor: "var(--foreground)",
+                  }}
+                  className="w-full h-9 rounded-lg border pl-3 pr-8 text-xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
+                <button
+                  type="button"
+                  onClick={togglePasswordVisibility}
+                  disabled={isSubmitting}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 text-muted-foreground hover:text-foreground focus:outline-none disabled:opacity-50"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
               </div>
+            </div>
 
-              {error === "INVALID_CREDENTIALS" && (
-                <p className="text-xs text-red-500">
-                  Invalid email or password.
-                </p>
+            {error === "INVALID_CREDENTIALS" && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                Invalid email or password.
+              </div>
+            )}
+
+            {error === "FAILED" && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                Login failed. Please try again later.
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={clsx(
+                "w-full h-9 rounded-md text-xs font-semibold transition-opacity",
+                isSubmitting
+                  ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
+                  : "bg-primary text-primary-foreground hover:opacity-90"
               )}
-
-              {error === "FAILED" && (
-                <p className="text-xs text-red-500">
-                  Login failed. Please try again later.
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              >
-                {isSubmitting ? "Signing in..." : "Login"}
-              </button>
-            </form>
-          </section>
-
-          {/* Footer */}
-          <p className="pt-6 text-center text-sm text-gray-500">
-            Don’t have an account?{" "}
-            <Link
-              href="/register"
-              className="font-semibold text-primary hover:underline"
             >
-              Sign up
-            </Link>
-          </p>
+              {isSubmitting ? "Signing in..." : "Login"}
+            </button>
+
+            <p className="text-xs text-center text-muted-foreground pt-1">
+              Don’t have an account?{" "}
+              <Link
+                href="/signup"
+                className="font-semibold text-primary hover:underline"
+              >
+                Sign up
+              </Link>
+            </p>
+          </form>
         </div>
       </div>
     </AuthShell>

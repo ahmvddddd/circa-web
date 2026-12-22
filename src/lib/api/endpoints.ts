@@ -13,6 +13,7 @@ export const ENDPOINTS = {
   },
   GROUPS: {
     BASE: `${API_BASE_URL}/api/v1/groups`,
+    CREATE: `${API_BASE_URL}/api/v1/groups/create-group`,
     MY_GROUPS: `${API_BASE_URL}/api/v1/groups/my-groups`,
     DETAILS: (groupId: string) => `${API_BASE_URL}/api/v1/groups/${groupId}/group-summary`,
     MEMBERSHIP: (groupId: string) => `${API_BASE_URL}/api/v1/groups/${groupId}/members/me`,
@@ -21,12 +22,15 @@ export const ENDPOINTS = {
       `${API_BASE_URL}/api/v1/groups/${groupId}/withdrawal-details/${withdrawalId}`,
   },
   TRANSACTIONS: {
+    WITHDRAWAL_REQUEST: `${API_BASE_URL}/api/v1/transactions/withdrawal-request`,
     WITHDRAW_EXECUTE: (id: string) => `${API_BASE_URL}/api/v1/transactions/withdraw/${id}/execute`,
     APPROVE_WITHDRAWAL: (withdrawalId: string) =>
-      `${API_BASE_URL}/api/v1/withdrawals/${withdrawalId}/approve`,
+      `${API_BASE_URL}/api/v1/transactions/${withdrawalId}/approve`,
     DECLINE_WITHDRAWAL: (withdrawalId: string) =>
-      `${API_BASE_URL}/api/v1/withdrawals/${withdrawalId}/decline`,
-    REJECT_WITHDRAWAL: (groupId: string, withdrawalId: string) =>
-      `${API_BASE_URL}/api/v1/groups/${groupId}/withdrawals/${withdrawalId}/reject`,
+      `${API_BASE_URL}/api/v1/transactions/${withdrawalId}/decline`,
+    GROUP_WITHDRAWALS: (groupId: string) =>
+      `${API_BASE_URL}/api/v1/transactions/${groupId}/group-withdrawals`,
+    WITHDRAWAL_DETAILS: (withdrawalId: string) =>
+      `${API_BASE_URL}/api/v1/transactions/${withdrawalId}/withdrawal-details`,
   },
 } as const;
