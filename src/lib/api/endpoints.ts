@@ -20,6 +20,11 @@ export const ENDPOINTS = {
     WITHDRAWALS: (groupId: string) => `${API_BASE_URL}/api/v1/groups/${groupId}/withdrawals`,
     WITHDRAWAL_DETAILS: (groupId: string, withdrawalId: string) =>
       `${API_BASE_URL}/api/v1/groups/${groupId}/withdrawal-details/${withdrawalId}`,
+    DEPOSIT_ACCOUNT: (groupId: string) =>
+      `${API_BASE_URL}/api/v1/groups/${groupId}/deposit-account`,
+  },
+  ACCOUNT: {
+    CREATE: (groupId: string) => `${API_BASE_URL}/api/v1/account/${groupId}/create-account`,
   },
   TRANSACTIONS: {
     WITHDRAWAL_REQUEST: `${API_BASE_URL}/api/v1/transactions/withdrawal-request`,
@@ -32,5 +37,7 @@ export const ENDPOINTS = {
       `${API_BASE_URL}/api/v1/transactions/${groupId}/group-withdrawals`,
     WITHDRAWAL_DETAILS: (withdrawalId: string) =>
       `${API_BASE_URL}/api/v1/transactions/${withdrawalId}/withdrawal-details`,
+    INIT_DEPOSIT: (groupId: string) =>
+      `${API_BASE_URL}/api/v1/deposits/${groupId}/init`,
   },
 } as const;

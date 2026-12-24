@@ -7,7 +7,7 @@ import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
 import WithdrawalCard from "@/components/withdrawals/WithdrawalCard";
 import { withdrawalsService, PaginationMeta } from "@/lib/services/withdrawalsService";
-import { Withdrawal } from "@/lib/withdrawals";
+import { Withdrawal } from "@/types/withdrawals";
 import { ApiError } from "@/lib/api/error-handler";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useGroupAccess } from "@/lib/hooks/useGroupAccess";

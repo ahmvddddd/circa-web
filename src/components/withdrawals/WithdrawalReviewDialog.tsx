@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/error-handler";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useGroupAccess } from "@/lib/hooks/useGroupAccess";
 import { withdrawalActionsService } from "@/lib/services/withdrawalActionsService";
-import { BeneficiaryObject, Withdrawal } from "@/lib/withdrawals";
+import { BeneficiaryObject, Withdrawal } from "@/types/withdrawals";
 
 export type ReviewActionType = "approve" | "decline";
 
@@ -87,7 +87,7 @@ export default function WithdrawalReviewDialog({
     canViewResources &&
     canReviewWithdrawal;
 
-  const canBackendApprove = withdrawal.user_permissions?.can_approve ?? true;
+  const canBackendApprove = withdrawal.user_permissions?.can_approve ?? false;
   const isActionAllowed =
     hasAuthorizedAccess && (actionType === "decline" || canBackendApprove);
 

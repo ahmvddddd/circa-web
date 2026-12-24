@@ -56,7 +56,6 @@ export const groupsService = {
 
   async getUserGroups(): Promise<Group[]> {
     const response = await apiClient(ENDPOINTS.GROUPS.MY_GROUPS, { method: "GET" });
-    console.log(response);
     const data = await response.json();
     return data.groups || data;
   },

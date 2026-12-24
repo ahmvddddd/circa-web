@@ -1,7 +1,7 @@
 // src/components/withdrawals/WithdrawalCard.tsx
 
 import React from "react";
-import { Withdrawal, BeneficiaryObject } from "@/lib/withdrawals";
+import { Withdrawal, BeneficiaryObject } from "@/types/withdrawals";
 
 interface WithdrawalCardProps {
   withdrawal: Withdrawal;

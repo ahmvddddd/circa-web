@@ -13,7 +13,7 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { useGroupAccess } from "@/lib/hooks/useGroupAccess";
 import clsx from "clsx";
 import Link from "next/link";
-import { BeneficiaryObject, Withdrawal } from "@/lib/withdrawals";
+import { BeneficiaryObject, Withdrawal } from "@/types/withdrawals";
 
 type PageError = "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "FAILED" | null;
 

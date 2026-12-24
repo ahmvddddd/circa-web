@@ -1,7 +1,7 @@
 // src/services/withdrawalsService.ts
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
-import { Withdrawal } from "@/lib/withdrawals";
+import { Withdrawal } from "@/types/withdrawals";
 import {
   withdrawalActionsService,
   ApproveWithdrawalResponse,
