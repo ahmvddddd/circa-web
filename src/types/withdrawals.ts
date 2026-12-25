@@ -1,10 +1,28 @@
-// src/lib/withdrawals.ts
+// src/types/withdrawals.ts
 
 export type BeneficiaryObject = {
   name?: string;
   bank_name?: string;
   account_number?: string;
   [key: string]: unknown;
+};
+
+export type WithdrawalBeneficiaryInput = {
+  name: string;
+  bank_name: string;
+  account_number: string;
+};
+
+export type CreateWithdrawalRequestPayload = {
+  groupId: string;
+  amount: number;
+  beneficiary: WithdrawalBeneficiaryInput;
+  reason?: string | null;
+};
+
+export type CreateWithdrawalRequestResponse = {
+  message: string;
+  withdrawal: Withdrawal;
 };
 
 export type ApprovalStatus = "APPROVED" | "REJECTED" | "PENDING" | string;

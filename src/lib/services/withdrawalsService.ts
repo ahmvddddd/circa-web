@@ -1,12 +1,7 @@
 // src/services/withdrawalsService.ts
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
-import { Withdrawal } from "@/types/withdrawals";
-import {
-  withdrawalActionsService,
-  ApproveWithdrawalResponse,
-  DeclineWithdrawalResponse,
-} from "@/lib/services/withdrawalActionsService";
+import { Withdrawal, CreateWithdrawalRequestPayload, CreateWithdrawalRequestResponse } from "@/types/withdrawals";
 
 export interface PaginationMeta {
   page: number;
@@ -21,6 +16,40 @@ export interface WithdrawalsResponse {
 }
 
 export const withdrawalsService = {
+  async createWithdrawalRequest(
+    payload: CreateWithdrawalRequestPayload
+  ): Promise<CreateWithdrawalRequestResponse> {
+    const cleanPayload: CreateWithdrawalRequestPayload = {
+      groupId: payload.groupId.trim(),
+      amount: Number(payload.amount),
+      beneficiary: {
+        name: payload.beneficiary.name.trim(),
+        bank_name: payload.beneficiary.bank_name.trim(),
+        account_number: payload.beneficiary.account_number.trim(),
+      },
+      ...(payload.reason !== undefined
+        ? { reason: payload.reason === null ? null : payload.reason.trim() }
+        : {}),
+    };
+
+    const response = await apiClient(ENDPOINTS.TRANSACTIONS.WITHDRAWAL_REQUEST, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(cleanPayload),
+    });
+    console.log(response);
+
+    const json = await response.json();
+    const withdrawal: Withdrawal = json?.withdrawal ?? json?.data?.withdrawal ?? json?.data;
+
+    return {
+      message: json?.message ?? "Withdrawal request successfully created",
+      withdrawal,
+    };
+  },
+
   async getGroupWithdrawals(
     groupId: string,
     page: number = 1,
