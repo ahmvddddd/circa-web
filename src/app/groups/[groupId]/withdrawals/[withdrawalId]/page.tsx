@@ -13,7 +13,12 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { useGroupAccess } from "@/lib/hooks/useGroupAccess";
 import clsx from "clsx";
 import Link from "next/link";
-import { BeneficiaryObject, Withdrawal } from "@/types/withdrawals";
+import {
+  ApprovalHistoryItem,
+  BeneficiaryObject,
+  Withdrawal,
+  WithdrawalApprovals,
+} from "@/types/withdrawals";
 
 type PageError = "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "FAILED" | null;
 
@@ -24,7 +29,7 @@ const formatCurrency = (amount: number) =>
     minimumFractionDigits: 2,
   }).format(amount);
 
-const formatDate = (rawDate?: string) => {
+const formatDate = (rawDate?: string | null) => {
   if (!rawDate) return "—";
   try {
     const d = new Date(rawDate);
@@ -42,7 +47,9 @@ const formatDate = (rawDate?: string) => {
   }
 };
 
-const formatBeneficiary = (beneficiary?: string | BeneficiaryObject): string => {
+const formatBeneficiary = (
+  beneficiary?: string | BeneficiaryObject | null
+): string => {
   if (!beneficiary) return "—";
   if (typeof beneficiary === "string") return beneficiary;
   if (typeof beneficiary === "object") {
@@ -54,6 +61,51 @@ const formatBeneficiary = (beneficiary?: string | BeneficiaryObject): string => 
   }
   return "—";
 };
+
+function isApprovalHistoryArray(
+  approvals: Withdrawal["approvals"]
+): approvals is ApprovalHistoryItem[] {
+  return Array.isArray(approvals);
+}
+
+function resolveApprovalData(withdrawal: Withdrawal): {
+  current: number;
+  total: number;
+  history: ApprovalHistoryItem[];
+} {
+  const approvals = withdrawal.approvals;
+
+  if (approvals && !isApprovalHistoryArray(approvals)) {
+    const structured: WithdrawalApprovals = approvals;
+    return {
+      current:
+        typeof structured.current === "number"
+          ? structured.current
+          : typeof withdrawal.approvals_count === "number"
+          ? withdrawal.approvals_count
+          : 0,
+      total:
+        typeof structured.total === "number"
+          ? structured.total
+          : typeof withdrawal.approvals_required === "number"
+          ? withdrawal.approvals_required
+          : 1,
+      history: Array.isArray(structured.history) ? structured.history : [],
+    };
+  }
+
+  const history = Array.isArray(approvals) ? approvals : [];
+  const current =
+    typeof withdrawal.approvals_count === "number"
+      ? withdrawal.approvals_count
+      : history.length;
+  const total =
+    typeof withdrawal.approvals_required === "number"
+      ? withdrawal.approvals_required
+      : 1;
+
+  return { current, total, history };
+}
 
 export default function WithdrawalDetailsPage() {
   const params = useParams();
@@ -253,9 +305,11 @@ export default function WithdrawalDetailsPage() {
   const createdDate = formatDate(withdrawal.created_at);
   const expiresDate = formatDate(withdrawal.expires_at);
 
-  const approvalsCurrent = withdrawal.approvals?.current ?? 0;
-  const approvalsTotal = withdrawal.approvals?.total ?? 1;
-  const approvalHistory = withdrawal.approvals?.history ?? [];
+  const {
+    current: approvalsCurrent,
+    total: approvalsTotal,
+    history: approvalHistory,
+  } = resolveApprovalData(withdrawal);
 
   const canTakeReviewAction =
     canReviewWithdrawal && (withdrawal.user_permissions?.can_approve ?? false);
@@ -411,7 +465,7 @@ export default function WithdrawalDetailsPage() {
                     <p className="text-xs text-muted-foreground">No approval records found.</p>
                   ) : (
                     <ul className="space-y-2 text-xs">
-                      {approvalHistory.map((item, idx) => {
+                      {approvalHistory.map((item: ApprovalHistoryItem, idx: number) => {
                         const approverName =
                           item.approver_name || item.name || item.approver_email || "Approved User";
                         const itemStatus = (item.status || "APPROVED").toUpperCase();

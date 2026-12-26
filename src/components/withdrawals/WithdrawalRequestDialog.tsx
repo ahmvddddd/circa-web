@@ -117,6 +117,13 @@ export default function WithdrawalRequestDialog({
       ? Math.max(0, availableBalanceKobo / 100)
       : null;
 
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const next = e.target.value.replace(/,/g, "");
+    if (/^\d*(\.\d{0,2})?$/.test(next)) {
+      setAmountInput(next);
+    }
+  };
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -124,7 +131,7 @@ export default function WithdrawalRequestDialog({
 
       if (!isAuthenticated || initializationError) {
         onClose();
-        router.push("/login");
+        router.push(`/login?next=/groups/${groupId}`);
         return;
       }
 
@@ -136,7 +143,11 @@ export default function WithdrawalRequestDialog({
       }
 
       const trimmedGroupId = groupId.trim();
-      const numericAmount = Number(amountInput);
+      const trimmedAmount = amountInput.replace(/,/g, "").trim();
+      const numericAmount =
+        trimmedAmount !== "" && !Number.isNaN(Number(trimmedAmount))
+          ? Number(trimmedAmount)
+          : NaN;
       const trimmedBeneficiaryName = beneficiaryName.trim();
       const trimmedBankName = bankName.trim();
       const trimmedAccountNumber = accountNumber.trim();
@@ -154,7 +165,7 @@ export default function WithdrawalRequestDialog({
 
       const amountKobo = Math.round(numericAmount * 100);
       if (amountKobo <= 0) {
-        setFormError("Amount must be greater than zero.");
+        setFormError("Withdrawal amount must be greater than zero.");
         return;
       }
 
@@ -163,7 +174,7 @@ export default function WithdrawalRequestDialog({
         !Number.isNaN(availableBalanceKobo) &&
         amountKobo > availableBalanceKobo
       ) {
-        setFormError("Insufficient balance for this withdrawal amount.");
+        setFormError("Withdrawal amount cannot be greater than the account balance.");
         return;
       }
 
@@ -220,7 +231,7 @@ export default function WithdrawalRequestDialog({
         if (err instanceof ApiError) {
           if (err.status === 401) {
             onClose();
-            router.push(`/login?next=/groups/${groupId}/withdrawals`);
+            router.push(`/login?next=/groups/${groupId}`);
             return;
           }
           setFormError(err.message || "Failed to submit withdrawal request.");
@@ -262,11 +273,11 @@ export default function WithdrawalRequestDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="withdrawal-request-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-4 overflow-hidden"
     >
-      <div className="w-full max-w-4xl rounded-xl border border-border bg-background overflow-visible shadow-lg my-auto">
+      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-border bg-surface shadow-lg overflow-hidden">
         {/* Dialog Header */}
-        <div className="rounded-t-xl border-b border-border bg-muted/40 px-5 py-3.5 flex items-center justify-between">
+        <div className="shrink-0 border-b border-border bg-muted/40 px-4 py-2.5 flex items-center justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Withdrawal Request
@@ -294,225 +305,248 @@ export default function WithdrawalRequestDialog({
         </div>
 
         {/* Dialog Body */}
-        <form onSubmit={handleSubmit} className="p-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* LEFT FORM */}
-            <div className="lg:col-span-8 flex flex-col gap-4 order-2 lg:order-1">
-              {/* Amount */}
-              <section className="rounded-xl border border-border bg-muted p-4">
-                <h3 className="flex items-center gap-2 text-xs font-bold text-foreground mb-3.5">
-                  <Wallet size={16} className="text-primary" />
-                  Withdrawal Amount
-                </h3>
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* LEFT FORM */}
+              <div className="lg:col-span-8 flex flex-col gap-3 order-2 lg:order-1">
+                {/* Amount */}
+                <section className="rounded-xl border border-border bg-muted p-3.5">
+                  <h3 className="flex items-center gap-2 text-xs font-bold text-foreground mb-2.5">
+                    <Wallet size={15} className="text-primary" />
+                    Withdrawal Amount
+                  </h3>
 
-                <label className="flex flex-col gap-2">
-                  <span className="text-[10px] font-medium text-muted-foreground">
-                    Amount to withdraw (NGN)
-                  </span>
-
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
-                    placeholder="0.00"
-                    value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                    disabled={submitting}
-                    className="h-8 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-
-                  <p className="text-[10px] text-muted-foreground">
-                    Daily limit: {formatCurrency(5_000_000)}
-                  </p>
-                </label>
-              </section>
-
-              {/* Beneficiary */}
-              <section className="rounded-xl border border-border bg-muted p-4">
-                <h3 className="flex items-center gap-2 text-xs font-bold text-foreground mb-3.5">
-                  <User size={16} className="text-primary" />
-                  Beneficiary Details
-                </h3>
-
-                <div className="flex flex-col gap-4">
                   <label className="flex flex-col gap-1.5">
                     <span className="text-[10px] font-medium text-muted-foreground">
-                      Beneficiary Name
+                      Amount to withdraw (NGN)
                     </span>
+
                     <input
                       type="text"
-                      placeholder="e.g. Jane Doe"
-                      value={beneficiaryName}
-                      onChange={(e) => setBeneficiaryName(e.target.value)}
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      value={amountInput}
+                      onChange={handleAmountChange}
                       disabled={submitting}
-                      className="h-8 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="h-8 rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
+
+                    {parsedBalanceNaira !== null && (
+                      <p className="text-[10px] text-muted-foreground">
+                        Available: {formatCurrency(parsedBalanceNaira)}
+                      </p>
+                    )}
                   </label>
+                </section>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div ref={bankDropdownRef} className="relative flex flex-col gap-1.5">
+                {/* Beneficiary */}
+                <section className="rounded-xl border border-border bg-muted p-3.5">
+                  <h3 className="flex items-center gap-2 text-xs font-bold text-foreground mb-2.5">
+                    <User size={15} className="text-primary" />
+                    Beneficiary Details
+                  </h3>
+
+                  <div className="flex flex-col gap-3">
+                    <label className="flex flex-col gap-1">
                       <span className="text-[10px] font-medium text-muted-foreground">
-                        Bank Name
-                      </span>
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        aria-haspopup="listbox"
-                        aria-expanded={isBankDropdownOpen}
-                        onClick={() => setIsBankDropdownOpen((prev) => !prev)}
-                        className="h-8 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-                      >
-                        <span
-                          className={clsx(
-                            "truncate",
-                            !bankName && "text-muted-foreground"
-                          )}
-                        >
-                          {bankName || "Select bank"}
-                        </span>
-                        <ChevronDown
-                          size={14}
-                          className={clsx(
-                            "text-muted-foreground transition-transform shrink-0 ml-2",
-                            isBankDropdownOpen && "rotate-180"
-                          )}
-                        />
-                      </button>
-
-                      {isBankDropdownOpen && (
-                        <div
-                          role="listbox"
-                          className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl border border-border bg-background p-1 shadow-lg max-h-48 overflow-y-auto"
-                        >
-                          {banks.map((bank) => {
-                            const isSelected = bank === bankName;
-                            return (
-                              <button
-                                key={bank}
-                                type="button"
-                                role="option"
-                                aria-selected={isSelected}
-                                onClick={() => {
-                                  setBankName(bank);
-                                  setIsBankDropdownOpen(false);
-                                }}
-                                className={clsx(
-                                  "w-full rounded-lg px-2.5 py-1.5 text-left text-xs flex items-center justify-between transition-colors",
-                                  isSelected
-                                    ? "bg-muted font-semibold text-foreground"
-                                    : "text-foreground hover:bg-muted/60"
-                                )}
-                              >
-                                <span className="truncate">{bank}</span>
-                                {isSelected && (
-                                  <Check
-                                    size={14}
-                                    className="text-primary shrink-0 ml-2"
-                                  />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    <label className="flex flex-col gap-1.5">
-                      <span className="text-[10px] font-medium text-muted-foreground">
-                        Account Number
+                        Beneficiary Name
                       </span>
                       <input
                         type="text"
-                        inputMode="numeric"
-                        maxLength={10}
-                        placeholder="0123456789"
-                        value={accountNumber}
-                        onChange={(e) =>
-                          setAccountNumber(e.target.value.replace(/\D/g, ""))
-                        }
+                        placeholder="e.g. Jane Doe"
+                        value={beneficiaryName}
+                        onChange={(e) => setBeneficiaryName(e.target.value)}
                         disabled={submitting}
-                        className="h-8 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="h-8 rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       />
-                      <span className="text-[10px] text-muted-foreground">
-                        10 digits
+                    </label>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div
+                        ref={bankDropdownRef}
+                        className="relative flex flex-col gap-1"
+                      >
+                        <span className="text-[10px] font-medium text-muted-foreground">
+                          Bank Name
+                        </span>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          aria-haspopup="listbox"
+                          aria-expanded={isBankDropdownOpen}
+                          onClick={() => setIsBankDropdownOpen((prev) => !prev)}
+                          className="h-8 w-full rounded-md border border-border bg-background px-3 text-xs font-semibold text-foreground flex items-center justify-between hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+                        >
+                          <span
+                            className={clsx(
+                              "truncate",
+                              !bankName && "text-muted-foreground font-medium"
+                            )}
+                          >
+                            {bankName || "Select bank"}
+                          </span>
+                          <ChevronDown
+                            size={14}
+                            className={clsx(
+                              "text-muted-foreground transition-transform shrink-0 ml-2",
+                              isBankDropdownOpen && "rotate-180"
+                            )}
+                          />
+                        </button>
+
+                        {isBankDropdownOpen && (
+                          <div
+                            role="listbox"
+                            className="fixed z-50 mt-1 rounded-md border border-border bg-surface p-1 shadow-lg max-h-44 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                            style={{
+                              top: bankDropdownRef.current
+                                ? bankDropdownRef.current.getBoundingClientRect().bottom + 4
+                                : undefined,
+                              left: bankDropdownRef.current
+                                ? bankDropdownRef.current.getBoundingClientRect().left
+                                : undefined,
+                              width: bankDropdownRef.current
+                                ? bankDropdownRef.current.getBoundingClientRect().width
+                                : undefined,
+                            }}
+                          >
+                            {banks.map((bank) => {
+                              const isSelected = bank === bankName;
+                              return (
+                                <button
+                                  key={bank}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={isSelected}
+                                  onClick={() => {
+                                    setBankName(bank);
+                                    setIsBankDropdownOpen(false);
+                                  }}
+                                  className={clsx(
+                                    "w-full rounded-md px-2.5 py-1.5 text-left text-xs flex items-center justify-between transition-colors",
+                                    isSelected
+                                      ? "bg-muted font-semibold text-foreground"
+                                      : "text-foreground hover:bg-muted/60"
+                                  )}
+                                >
+                                  <span className="truncate">{bank}</span>
+                                  {isSelected && (
+                                    <Check
+                                      size={14}
+                                      className="text-primary shrink-0 ml-2"
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-medium text-muted-foreground">
+                          Account Number
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={10}
+                          placeholder="0123456789"
+                          value={accountNumber}
+                          onChange={(e) =>
+                            setAccountNumber(e.target.value.replace(/\D/g, ""))
+                          }
+                          disabled={submitting}
+                          className="h-8 rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                        <span className="text-[10px] text-muted-foreground">
+                          10 digits
+                        </span>
+                      </label>
+                    </div>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        Reason for Withdrawal (Optional)
                       </span>
+                      <textarea
+                        placeholder="Briefly describe the purpose of this withdrawal..."
+                        rows={2}
+                        maxLength={255}
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        disabled={submitting}
+                        className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
                     </label>
                   </div>
+                </section>
+              </div>
 
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-[10px] font-medium text-muted-foreground">
-                      Reason for Withdrawal (Optional)
-                    </span>
-                    <textarea
-                      placeholder="Briefly describe the purpose of this withdrawal..."
-                      rows={3}
-                      maxLength={255}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      disabled={submitting}
-                      className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                  </label>
+              {/* RIGHT SIDEBAR */}
+              <div className="lg:col-span-4 flex flex-col gap-3 order-1 lg:order-2">
+                {parsedBalanceNaira !== null && (
+                  <div className="rounded-xl border border-border bg-muted p-3.5">
+                    <p className="text-[10px] font-medium text-muted-foreground">
+                      Available Balance
+                    </p>
+                    <p className="text-lg font-bold text-foreground mt-0.5">
+                      {formatCurrency(parsedBalanceNaira)}
+                    </p>
+                    <div className="h-px bg-border my-2.5" />
+                    <p className="text-[10px] text-muted-foreground">
+                      Request status starts as{" "}
+                      <span className="font-semibold text-foreground">
+                        PENDING
+                      </span>{" "}
+                      until required approvals are reached.
+                    </p>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-border bg-muted p-3.5">
+                  <h4 className="flex items-center gap-2 text-xs font-bold mb-1.5 text-foreground">
+                    <Info size={15} className="text-primary shrink-0" />
+                    Important Note
+                  </h4>
+                  <p className="text-[10px] text-muted-foreground leading-relaxed">
+                    Withdrawals are processed within 24 hours on business days. Ensure
+                    all beneficiary details are correct to avoid delays.
+                  </p>
                 </div>
-              </section>
-            </div>
-
-            {/* RIGHT SIDEBAR */}
-            <div className="lg:col-span-4 flex flex-col gap-4 order-1 lg:order-2">
-              {parsedBalanceNaira !== null && (
-                <div className="rounded-xl border border-border bg-muted p-4">
-                  <p className="text-[10px] font-medium text-muted-foreground">
-                    Available Balance
-                  </p>
-                  <p className="text-xl font-bold text-foreground mt-0.5">
-                    {formatCurrency(parsedBalanceNaira)}
-                  </p>
-                  <div className="h-px bg-border my-3" />
-                  <p className="text-[10px] text-muted-foreground">
-                    Request status starts as <span className="font-semibold text-foreground">PENDING</span> until required approvals are reached.
-                  </p>
-                </div>
-              )}
-
-              <div className="rounded-xl border border-border bg-muted p-4">
-                <h4 className="flex items-center gap-2 text-xs font-bold mb-2 text-foreground">
-                  <Info size={15} className="text-primary shrink-0" />
-                  Important Note
-                </h4>
-                <p className="text-[10px] text-muted-foreground leading-relaxed">
-                  Withdrawals are processed within 24 hours on business days. Ensure
-                  all beneficiary details are correct to avoid delays.
-                </p>
               </div>
             </div>
+
+            {isCheckingAccess && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Verifying group membership and admin permissions...
+              </p>
+            )}
+
+            {!isCheckingAccess && !hasAdminAccess && (
+              <div className="mt-3 rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                Only group owners or treasurers can submit withdrawal requests.
+              </div>
+            )}
+
+            {formError && (
+              <div className="mt-3 rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                {formError}
+              </div>
+            )}
           </div>
 
-          {isCheckingAccess && (
-            <p className="mt-4 text-xs text-muted-foreground">
-              Verifying group membership and admin permissions...
-            </p>
-          )}
-
-          {!isCheckingAccess && !hasAdminAccess && (
-            <div className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              Only group owners or treasurers can submit withdrawal requests.
-            </div>
-          )}
-
-          {formError && (
-            <div className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {formError}
-            </div>
-          )}
-
           {/* Actions */}
-          <div className="mt-5 pt-4 border-t border-border flex justify-end gap-3">
+          <div className="shrink-0 border-t border-border bg-muted/40 px-4 py-2.5 flex justify-end gap-2">
             <button
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="px-5 py-2.5 rounded-lg border border-border bg-background text-xs font-bold text-foreground hover:bg-muted transition disabled:opacity-50"
+              className="h-8 px-3 rounded-md border border-border bg-background text-xs font-semibold text-foreground hover:bg-muted transition disabled:opacity-50"
             >
               Cancel
             </button>
@@ -521,10 +555,10 @@ export default function WithdrawalRequestDialog({
               type="submit"
               disabled={submitting || isCheckingAccess || !hasAdminAccess}
               className={clsx(
-                "flex items-center gap-2 px-6 py-2.5 rounded-lg text-xs font-bold transition",
+                "h-8 px-4 rounded-md text-xs font-semibold flex items-center gap-2 transition",
                 submitting || isCheckingAccess || !hasAdminAccess
                   ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
-                  : "bg-primary text-primary-foreground hover:bg-primary/90"
+                  : "bg-primary text-primary-foreground hover:opacity-90"
               )}
             >
               {submitting ? "Submitting..." : "Submit Request"}

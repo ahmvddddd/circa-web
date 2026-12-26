@@ -4,11 +4,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { X } from "lucide-react";
 import { ApiError } from "@/lib/api/error-handler";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useGroupAccess } from "@/lib/hooks/useGroupAccess";
 import { withdrawalActionsService } from "@/lib/services/withdrawalActionsService";
-import { BeneficiaryObject, Withdrawal } from "@/types/withdrawals";
+import {
+  ApprovalHistoryItem,
+  BeneficiaryObject,
+  Withdrawal,
+  WithdrawalApprovals,
+} from "@/types/withdrawals";
 
 export type ReviewActionType = "approve" | "decline";
 
@@ -28,7 +34,9 @@ const formatCurrency = (amount: number) =>
     minimumFractionDigits: 2,
   }).format(amount);
 
-const formatBeneficiary = (beneficiary?: string | BeneficiaryObject): string => {
+const formatBeneficiary = (
+  beneficiary?: string | BeneficiaryObject | null
+): string => {
   if (!beneficiary) return "—";
   if (typeof beneficiary === "string") return beneficiary;
   if (typeof beneficiary === "object") {
@@ -40,6 +48,51 @@ const formatBeneficiary = (beneficiary?: string | BeneficiaryObject): string => 
   }
   return "—";
 };
+
+function isApprovalHistoryArray(
+  approvals: Withdrawal["approvals"]
+): approvals is ApprovalHistoryItem[] {
+  return Array.isArray(approvals);
+}
+
+function resolveApprovalCounts(withdrawal: Withdrawal): {
+  current: number;
+  total: number;
+} {
+  const approvals = withdrawal.approvals;
+
+  if (approvals && !isApprovalHistoryArray(approvals)) {
+    const structured: WithdrawalApprovals = approvals;
+    return {
+      current:
+        typeof structured.current === "number"
+          ? structured.current
+          : typeof withdrawal.approvals_count === "number"
+          ? withdrawal.approvals_count
+          : 0,
+      total:
+        typeof structured.total === "number"
+          ? structured.total
+          : typeof withdrawal.approvals_required === "number"
+          ? withdrawal.approvals_required
+          : 1,
+    };
+  }
+
+  const current =
+    typeof withdrawal.approvals_count === "number"
+      ? withdrawal.approvals_count
+      : Array.isArray(approvals)
+      ? approvals.length
+      : 0;
+
+  const total =
+    typeof withdrawal.approvals_required === "number"
+      ? withdrawal.approvals_required
+      : 1;
+
+  return { current, total };
+}
 
 export default function WithdrawalReviewDialog({
   isOpen,
@@ -186,26 +239,26 @@ export default function WithdrawalReviewDialog({
       : withdrawal.amount || 0;
 
   const beneficiaryText = formatBeneficiary(withdrawal.beneficiary);
-  const approvalsCurrent = withdrawal.approvals?.current ?? 0;
-  const approvalsTotal = withdrawal.approvals?.total ?? 1;
+  const { current: approvalsCurrent, total: approvalsTotal } =
+    resolveApprovalCounts(withdrawal);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="withdrawal-review-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-4 sm:px-6 sm:py-6 overflow-hidden"
     >
-      <div className="w-full max-w-md rounded-xl border border-border bg-surface overflow-hidden shadow-lg">
+      <div className="w-full max-w-md sm:max-w-lg max-h-[88vh] flex flex-col rounded-xl border border-border bg-surface overflow-hidden shadow-lg">
         {/* Header */}
-        <div className="border-b border-border bg-muted/40 px-4 py-3 flex items-center justify-between">
-          <div>
+        <div className="shrink-0 border-b border-border bg-muted/40 px-4 py-3 sm:px-5 sm:py-3.5 flex items-start justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {isApproveMode ? "Approve Withdrawal" : "Decline Withdrawal"}
             </p>
             <h2
               id="withdrawal-review-dialog-title"
-              className="text-sm font-bold text-foreground"
+              className="text-sm sm:text-base font-bold text-foreground"
             >
               {isApproveMode
                 ? "Confirm Withdrawal Approval"
@@ -217,43 +270,46 @@ export default function WithdrawalReviewDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+            aria-label="Close dialog"
+            className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition disabled:opacity-50"
           >
-            Close
+            <X size={16} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="px-4 py-4 space-y-3">
-          <p className="text-xs text-muted-foreground">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5 space-y-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
             {isApproveMode
               ? "You are about to record your approval for this withdrawal request."
               : "You are about to decline this pending withdrawal request. This action updates the request status."}
           </p>
 
-          <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
+          <div className="rounded-xl border border-border bg-muted/40 p-3.5 sm:p-4 space-y-3 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="text-muted-foreground">Amount</span>
-              <span className="font-bold text-foreground">
+              <span className="font-bold text-foreground sm:text-right">
                 {formatCurrency(rawAmount)}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="text-muted-foreground">Beneficiary</span>
-              <span className="font-medium text-foreground">{beneficiaryText}</span>
+              <span className="font-medium text-foreground sm:text-right break-words">
+                {beneficiaryText}
+              </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="text-muted-foreground">Approvals</span>
-              <span className="font-medium text-foreground">
+              <span className="font-medium text-foreground sm:text-right">
                 {approvalsCurrent} / {approvalsTotal}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="text-muted-foreground">Request ID</span>
-              <span className="font-mono text-[11px] text-foreground">
+              <span className="font-mono text-[11px] text-foreground sm:text-right break-all">
                 #{String(withdrawal.id)}
               </span>
             </div>
@@ -266,26 +322,26 @@ export default function WithdrawalReviewDialog({
           )}
 
           {!isCheckingAccess && !hasAuthorizedAccess && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-600 dark:text-red-400 leading-relaxed">
               You do not have permission to review withdrawals for this group. Only
               owners and treasurers can perform this action.
             </div>
           )}
 
           {actionError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-600 dark:text-red-400 leading-relaxed">
               {actionError}
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="border-t border-border bg-muted/40 px-4 py-3 flex items-center justify-end gap-2">
+        <div className="shrink-0 border-t border-border bg-muted/40 px-4 py-3 sm:px-5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="h-8 px-3 rounded-md border border-border bg-background text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+            className="h-8 w-full sm:w-auto px-3.5 rounded-md border border-border bg-background text-xs font-semibold text-foreground hover:bg-muted transition disabled:opacity-50"
           >
             Cancel
           </button>
@@ -295,7 +351,7 @@ export default function WithdrawalReviewDialog({
             disabled={submitting || isCheckingAccess || !isActionAllowed}
             onClick={handleConfirm}
             className={clsx(
-              "h-8 px-3 rounded-md text-xs font-semibold transition-opacity",
+              "h-8 w-full sm:w-auto px-3.5 rounded-md text-xs font-semibold transition-opacity",
               submitting || isCheckingAccess || !isActionAllowed
                 ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
                 : isApproveMode

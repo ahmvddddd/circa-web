@@ -1,7 +1,11 @@
 // src/services/withdrawalsService.ts
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
-import { Withdrawal, CreateWithdrawalRequestPayload, CreateWithdrawalRequestResponse } from "@/types/withdrawals";
+import {
+  Withdrawal,
+  CreateWithdrawalRequestPayload,
+  CreateWithdrawalRequestResponse,
+} from "@/types/withdrawals";
 
 export interface PaginationMeta {
   page: number;
@@ -19,17 +23,18 @@ export const withdrawalsService = {
   async createWithdrawalRequest(
     payload: CreateWithdrawalRequestPayload
   ): Promise<CreateWithdrawalRequestResponse> {
+    const trimmedReason =
+      typeof payload.reason === "string" ? payload.reason.trim() : "";
+
     const cleanPayload: CreateWithdrawalRequestPayload = {
       groupId: payload.groupId.trim(),
-      amount: Number(payload.amount),
+      amount: Number(Number(payload.amount).toFixed(2)),
       beneficiary: {
         name: payload.beneficiary.name.trim(),
         bank_name: payload.beneficiary.bank_name.trim(),
         account_number: payload.beneficiary.account_number.trim(),
       },
-      ...(payload.reason !== undefined
-        ? { reason: payload.reason === null ? null : payload.reason.trim() }
-        : {}),
+      reason: trimmedReason.length > 0 ? trimmedReason : null,
     };
 
     const response = await apiClient(ENDPOINTS.TRANSACTIONS.WITHDRAWAL_REQUEST, {
@@ -39,10 +44,10 @@ export const withdrawalsService = {
       },
       body: JSON.stringify(cleanPayload),
     });
-    console.log(response);
 
     const json = await response.json();
-    const withdrawal: Withdrawal = json?.withdrawal ?? json?.data?.withdrawal ?? json?.data;
+    const withdrawal: Withdrawal =
+      json?.withdrawal ?? json?.data?.withdrawal ?? json?.data;
 
     return {
       message: json?.message ?? "Withdrawal request successfully created",
@@ -88,16 +93,14 @@ export const withdrawalsService = {
   },
 
   async approveWithdrawal(withdrawalId: string): Promise<void> {
-    await apiClient(
-      ENDPOINTS.TRANSACTIONS.APPROVE_WITHDRAWAL(withdrawalId),
-      { method: "PATCH" }
-    );
+    await apiClient(ENDPOINTS.TRANSACTIONS.APPROVE_WITHDRAWAL(withdrawalId), {
+      method: "PATCH",
+    });
   },
 
   async declineWithdrawal(withdrawalId: string): Promise<void> {
-    await apiClient(
-      ENDPOINTS.TRANSACTIONS.DECLINE_WITHDRAWAL(withdrawalId),
-      { method: "PATCH" }
-    );
+    await apiClient(ENDPOINTS.TRANSACTIONS.DECLINE_WITHDRAWAL(withdrawalId), {
+      method: "PATCH",
+    });
   },
 };

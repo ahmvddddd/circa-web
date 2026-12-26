@@ -69,8 +69,9 @@ export type Withdrawal = {
   groupName?: string;
   amount_kobo?: number;
   amount?: number | string;
-  beneficiary?: string | BeneficiaryObject;
-  reason?: string;
+  beneficiary_name?: string | null;
+  beneficiary?: string | BeneficiaryObject | null;
+  reason?: string | null;
   title?: string;
   requested_by?: string;
   requestedBy?: string;
@@ -78,8 +79,13 @@ export type Withdrawal = {
   requester_email?: string;
   created_at?: string;
   requestedAt?: string;
-  expires_at?: string;
+  expires_at?: string | null;
+  executed_at?: string | null;
+  executed_by?: string | null;
+  reference?: string | null;
+  approvals_required?: number;
+  approvals_count?: number;
   status: WithdrawalStatus;
   user_permissions?: UserPermissions;
-  approvals?: WithdrawalApprovals;
+  approvals?: WithdrawalApprovals | ApprovalHistoryItem[];
 };
