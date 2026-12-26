@@ -7,6 +7,7 @@ import AppShell from "@/components/layout/AppShell";
 import WithdrawalReviewDialog, {
   ReviewActionType,
 } from "@/components/withdrawals/WithdrawalReviewDialog";
+import WithdrawalExecuteDialog from "@/components/withdrawals/WithdrawalExecuteDialog";
 import { withdrawalsService } from "@/lib/services/withdrawalsService";
 import { ApiError } from "@/lib/api/error-handler";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -16,6 +17,7 @@ import Link from "next/link";
 import {
   ApprovalHistoryItem,
   BeneficiaryObject,
+  ExecuteWithdrawalResult,
   Withdrawal,
   WithdrawalApprovals,
 } from "@/types/withdrawals";
@@ -127,6 +129,7 @@ export default function WithdrawalDetailsPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<PageError>(null);
   const [reviewAction, setReviewAction] = useState<ReviewActionType | null>(null);
+  const [isExecuteOpen, setIsExecuteOpen] = useState<boolean>(false);
 
   const requestSeqRef = useRef<number>(0);
 
@@ -176,6 +179,23 @@ export default function WithdrawalDetailsPage() {
       }
     }
   }, [groupId, withdrawalId]);
+
+  const handleExecutionSuccess = useCallback(
+    async (result?: ExecuteWithdrawalResult) => {
+      setWithdrawal((prev) =>
+        prev
+          ? {
+              ...prev,
+              executed_at: result?.executed_at ?? new Date().toISOString(),
+              executed_by: result?.executed_by ?? prev.executed_by,
+              reference: result?.reference ?? prev.reference,
+            }
+          : prev
+      );
+      await fetchWithdrawalDetail();
+    },
+    [fetchWithdrawalDetail]
+  );
 
   useEffect(() => {
     if (!isInitialized) {
@@ -304,6 +324,7 @@ export default function WithdrawalDetailsPage() {
 
   const createdDate = formatDate(withdrawal.created_at);
   const expiresDate = formatDate(withdrawal.expires_at);
+  const executedDate = formatDate(withdrawal.executed_at);
 
   const {
     current: approvalsCurrent,
@@ -313,6 +334,21 @@ export default function WithdrawalDetailsPage() {
 
   const canTakeReviewAction =
     canReviewWithdrawal && (withdrawal.user_permissions?.can_approve ?? false);
+
+  const userRole = withdrawal.user_permissions?.role;
+  const canExecuteRole =
+    canReviewWithdrawal ||
+    withdrawal.user_permissions?.is_admin === true ||
+    userRole === "OWNER" ||
+    userRole === "TREASURER";
+  const hasMetApprovals =
+    approvalsTotal <= 0 || approvalsCurrent >= approvalsTotal;
+  const isAlreadyExecuted = Boolean(withdrawal.executed_at);
+  const canShowExecuteButton =
+    canExecuteRole &&
+    statusUpper === "APPROVED" &&
+    hasMetApprovals &&
+    !isAlreadyExecuted;
 
   return (
     <AppShell title={`Withdrawal: ${withdrawal.id}`} subtitle="Withdrawal Request Details">
@@ -329,48 +365,60 @@ export default function WithdrawalDetailsPage() {
               </span>
             </div>
 
-            {/* Action Buttons: Only rendered for OWNER or TREASURER; opens dynamic review dialog */}
-            {isPending && canReviewWithdrawal && (
-              <div className="flex items-center gap-2">
-                {canTakeReviewAction ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setReviewAction("approve")}
-                      className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReviewAction("decline")}
-                      className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
-                    >
-                      Decline
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      disabled
-                      title="You have already voted on this request"
-                      className="h-8 px-3 rounded-md bg-muted text-muted-foreground text-xs font-semibold cursor-not-allowed border border-border"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled
-                      title="You have already voted on this request"
-                      className="h-8 px-3 rounded-md bg-muted text-muted-foreground text-xs font-semibold cursor-not-allowed border border-border"
-                    >
-                      Decline
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+            {/* Action Buttons: Only rendered for OWNER or TREASURER */}
+            <div className="flex items-center gap-2">
+              {isPending && canReviewWithdrawal && (
+                <>
+                  {canTakeReviewAction ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setReviewAction("approve")}
+                        className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReviewAction("decline")}
+                        className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                      >
+                        Decline
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled
+                        title="You have already voted on this request"
+                        className="h-8 px-3 rounded-md bg-muted text-muted-foreground text-xs font-semibold cursor-not-allowed border border-border"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled
+                        title="You have already voted on this request"
+                        className="h-8 px-3 rounded-md bg-muted text-muted-foreground text-xs font-semibold cursor-not-allowed border border-border"
+                      >
+                        Decline
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+
+              {canShowExecuteButton && (
+                <button
+                  type="button"
+                  onClick={() => setIsExecuteOpen(true)}
+                  className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                >
+                  Execute Withdrawal
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -382,7 +430,7 @@ export default function WithdrawalDetailsPage() {
                 isRejected && "bg-red-500/10 text-red-500"
               )}
             >
-              {statusUpper}
+              {isAlreadyExecuted ? `EXECUTED` : statusUpper}
             </span>
 
             <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
@@ -455,6 +503,22 @@ export default function WithdrawalDetailsPage() {
                 </div>
               )}
 
+              {withdrawal.executed_at && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Executed At
+                  </p>
+                  <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm font-medium">
+                    {executedDate}
+                    {withdrawal.reference && (
+                      <span className="block font-mono text-[11px] text-muted-foreground mt-0.5">
+                        Ref: {withdrawal.reference}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Approval History List */}
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
@@ -510,6 +574,14 @@ export default function WithdrawalDetailsPage() {
         withdrawal={withdrawal}
         onClose={() => setReviewAction(null)}
         onSuccess={fetchWithdrawalDetail}
+      />
+
+      <WithdrawalExecuteDialog
+        isOpen={isExecuteOpen}
+        groupId={groupId}
+        withdrawal={withdrawal}
+        onClose={() => setIsExecuteOpen(false)}
+        onSuccess={handleExecutionSuccess}
       />
     </AppShell>
   );

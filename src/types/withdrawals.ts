@@ -25,6 +25,29 @@ export type CreateWithdrawalRequestResponse = {
   withdrawal: Withdrawal;
 };
 
+export type ExecuteWithdrawalPayload = {
+  pin: string;
+};
+
+export type ExecuteWithdrawalResult = {
+  success: boolean;
+  withdrawal_id: string | number;
+  status: WithdrawalStatus;
+  is_executed: boolean;
+  amount_kobo: number;
+  previous_balance_kobo: number;
+  new_balance_kobo: number;
+  reference: string;
+  executed_by: string;
+  executed_at: string;
+};
+
+export type ExecuteWithdrawalResponse = {
+  success?: boolean;
+  message: string;
+  data: ExecuteWithdrawalResult;
+};
+
 export type ApprovalStatus = "APPROVED" | "REJECTED" | "PENDING" | string;
 
 export type WithdrawalStatus =

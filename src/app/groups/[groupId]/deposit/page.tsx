@@ -176,7 +176,7 @@ export default function GroupDepositPage() {
 
   useEffect(() => {
     if (pageError === "UNAUTHENTICATED") {
-      router.push(`/login?next=/groups/${groupId}/deposits`);
+      router.push("/login");
       return;
     }
 

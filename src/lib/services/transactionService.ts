@@ -12,7 +12,80 @@ import {
   InitDepositTrackingResponse,
 } from "@/types/transaction";
 
+export type TrackedDepositStatus =
+  | "PENDING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type TrackedDeposit = {
+  status: TrackedDepositStatus;
+  created_at: string;
+  updated_at?: string;
+  group_name: string;
+  account_name: string;
+  bank_name: string;
+  account_number: string;
+};
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(
+  /\/+$/,
+  ""
+);
+
 export const transactionService = {
+  async getDepositByToken(token: string): Promise<TrackedDeposit> {
+    const cleanToken = token.trim();
+    const path = ENDPOINTS.TRANSACTIONS.DEPOSIT_BY_TOKEN(cleanToken);
+    const url = `${API_BASE_URL}${path}`;
+
+    const response = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    let json: unknown = null;
+    try {
+      json = await response.json();
+    } catch {
+      json = null;
+    }
+
+    if (!response.ok) {
+      const record =
+        json && typeof json === "object"
+          ? (json as { message?: string; error?: string })
+          : null;
+      throw new ApiError(
+        record?.message || record?.error || "Invalid or expired tracking token",
+        response.status
+      );
+    }
+
+    const body =
+      json && typeof json === "object"
+        ? (json as { data?: { deposit?: TrackedDeposit } | TrackedDeposit; deposit?: TrackedDeposit } & TrackedDeposit)
+        : null;
+
+    const deposit =
+      (body?.data && "deposit" in body.data ? body.data.deposit : undefined) ??
+      (body?.data as TrackedDeposit | undefined) ??
+      body?.deposit ??
+      (body as TrackedDeposit | null);
+
+    if (!deposit || !deposit.status) {
+      throw new ApiError(
+        "Invalid or expired tracking token",
+        response.status
+      );
+    }
+
+    return deposit;
+  },
+
   async getGroupDepositAccount(groupId: string): Promise<GroupDepositAccount | null> {
     try {
       const response = await apiClient(ENDPOINTS.GROUPS.DEPOSIT_ACCOUNT(groupId), {

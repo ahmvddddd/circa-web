@@ -11,12 +11,27 @@ import { useGroupAccess } from "@/lib/hooks/useGroupAccess";
 import { transactionService } from "@/lib/services/transactionService";
 import { CreateGroupAccountPayload } from "@/types/transaction";
 
+type FieldErrorKey =
+  | "firstname"
+  | "lastname"
+  | "email"
+  | "bvn"
+  | "phonenumber"
+  | "narration";
+
 interface CreateAccountDialogProps {
   isOpen: boolean;
   groupId: string;
   onClose: () => void;
   onSuccess: () => Promise<void> | void;
 }
+
+const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,60}$/;
+const HAS_LETTER_REGEX = /[A-Za-zÀ-ÖØ-öø-ÿ]/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const ELEVEN_DIGITS_REGEX = /^\d{11}$/;
+const ALL_ZEROS_REGEX = /^0+$/;
+const PHONE_REGEX = /^\+?[1-9]\d{6,14}$/;
 
 export default function CreateAccountDialog({
   isOpen,
@@ -42,6 +57,7 @@ export default function CreateAccountDialog({
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<FieldErrorKey | null>(null);
 
   const submitSeqRef = useRef<number>(0);
 
@@ -55,6 +71,7 @@ export default function CreateAccountDialog({
       setNarration("");
       setBvn("");
       setFormError(null);
+      setErrorField(null);
       setSubmitting(false);
     } else {
       submitSeqRef.current++;
@@ -72,6 +89,24 @@ export default function CreateAccountDialog({
     accessStatus === "success" &&
     isOwner;
 
+  const setValidationError = useCallback(
+    (field: FieldErrorKey | null, message: string) => {
+      setErrorField(field);
+      setFormError(message);
+    },
+    []
+  );
+
+  const clearFieldErrorIfActive = useCallback(
+    (field: FieldErrorKey) => {
+      if (errorField === field) {
+        setErrorField(null);
+        setFormError(null);
+      }
+    },
+    [errorField]
+  );
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -84,7 +119,10 @@ export default function CreateAccountDialog({
       }
 
       if (!hasOwnerAccess) {
-        setFormError("Only the group creator can generate a virtual account.");
+        setValidationError(
+          null,
+          "Only the group creator can generate a virtual account."
+        );
         return;
       }
 
@@ -95,34 +133,77 @@ export default function CreateAccountDialog({
       const trimmedNarration = narration.trim();
       const trimmedBvn = bvn.trim();
 
-      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-        setFormError("Please enter a valid email address.");
+      if (
+        !trimmedFirstname ||
+        !NAME_REGEX.test(trimmedFirstname) ||
+        !HAS_LETTER_REGEX.test(trimmedFirstname)
+      ) {
+        setValidationError(
+          "firstname",
+          "First name must be 2–60 letters and cannot contain numbers or symbols."
+        );
         return;
       }
 
-      if (!trimmedFirstname) {
-        setFormError("First name is required.");
+      if (
+        !trimmedLastname ||
+        !NAME_REGEX.test(trimmedLastname) ||
+        !HAS_LETTER_REGEX.test(trimmedLastname)
+      ) {
+        setValidationError(
+          "lastname",
+          "Last name must be 2–60 letters and cannot contain numbers or symbols."
+        );
         return;
       }
 
-      if (!trimmedLastname) {
-        setFormError("Last name is required.");
+      if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+        setValidationError("email", "Please enter a valid email address.");
         return;
       }
 
-      if (trimmedPhone && !/^[0-9+]{7,15}$/.test(trimmedPhone)) {
-        setFormError("Phone number must be 7 to 15 digits (optional '+' prefix).");
+      if (
+        !ELEVEN_DIGITS_REGEX.test(trimmedBvn) ||
+        ALL_ZEROS_REGEX.test(trimmedBvn)
+      ) {
+        setValidationError(
+          "bvn",
+          "BVN must be an 11-digit non-zero number."
+        );
         return;
       }
 
-      if (trimmedNarration.length > 200) {
-        setFormError("Narration cannot exceed 200 characters.");
-        return;
+      if (trimmedPhone) {
+        const normalizedPhone = trimmedPhone.startsWith("0")
+          ? `234${trimmedPhone.slice(1)}`
+          : trimmedPhone;
+        if (
+          !PHONE_REGEX.test(normalizedPhone) ||
+          ALL_ZEROS_REGEX.test(normalizedPhone.replace(/^\+/, ""))
+        ) {
+          setValidationError(
+            "phonenumber",
+            "Phone number must be a valid non-zero number (7–15 digits)."
+          );
+          return;
+        }
       }
 
-      if (!/^\d{11}$/.test(trimmedBvn)) {
-        setFormError("BVN must be exactly 11 digits.");
-        return;
+      if (trimmedNarration) {
+        if (trimmedNarration.length < 3 || trimmedNarration.length > 200) {
+          setValidationError(
+            "narration",
+            "Narration must be between 3 and 200 characters."
+          );
+          return;
+        }
+        if (!HAS_LETTER_REGEX.test(trimmedNarration)) {
+          setValidationError(
+            "narration",
+            "Narration must include at least one letter."
+          );
+          return;
+        }
       }
 
       const payload: CreateGroupAccountPayload = {
@@ -137,6 +218,7 @@ export default function CreateAccountDialog({
       const currentSeq = ++submitSeqRef.current;
       setSubmitting(true);
       setFormError(null);
+      setErrorField(null);
 
       try {
         await transactionService.createGroupAccount(groupId, payload);
@@ -157,11 +239,15 @@ export default function CreateAccountDialog({
             router.push(`/login?next=/groups/${groupId}/deposits`);
             return;
           }
-          setFormError(err.message || "Failed to create virtual account.");
+          setValidationError(
+            null,
+            err.message || "Failed to create virtual account."
+          );
           return;
         }
 
-        setFormError(
+        setValidationError(
+          null,
           "An unexpected error occurred while creating the virtual account."
         );
       } finally {
@@ -186,10 +272,19 @@ export default function CreateAccountDialog({
       onSuccess,
       onClose,
       router,
+      setValidationError,
     ]
   );
 
   if (!isOpen) return null;
+
+  const getInputClassName = (field: FieldErrorKey) =>
+    clsx(
+      "w-full h-9 rounded-lg border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1",
+      errorField === field
+        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+        : "border-border focus:ring-primary"
+    );
 
   return (
     <div
@@ -238,10 +333,14 @@ export default function CreateAccountDialog({
                 id="va-firstname"
                 type="text"
                 value={firstname}
-                onChange={(e) => setFirstname(e.target.value)}
+                onChange={(e) => {
+                  setFirstname(e.target.value);
+                  clearFieldErrorIfActive("firstname");
+                }}
                 placeholder="First name"
                 disabled={submitting}
-                className="w-full h-9 rounded-lg border border-border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                aria-invalid={errorField === "firstname"}
+                className={getInputClassName("firstname")}
               />
             </div>
 
@@ -256,10 +355,14 @@ export default function CreateAccountDialog({
                 id="va-lastname"
                 type="text"
                 value={lastname}
-                onChange={(e) => setLastname(e.target.value)}
+                onChange={(e) => {
+                  setLastname(e.target.value);
+                  clearFieldErrorIfActive("lastname");
+                }}
                 placeholder="Last name"
                 disabled={submitting}
-                className="w-full h-9 rounded-lg border border-border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                aria-invalid={errorField === "lastname"}
+                className={getInputClassName("lastname")}
               />
             </div>
           </div>
@@ -275,10 +378,14 @@ export default function CreateAccountDialog({
               id="va-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldErrorIfActive("email");
+              }}
               placeholder="owner@example.com"
               disabled={submitting}
-              className="w-full h-9 rounded-lg border border-border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              aria-invalid={errorField === "email"}
+              className={getInputClassName("email")}
             />
           </div>
 
@@ -296,10 +403,14 @@ export default function CreateAccountDialog({
                 inputMode="numeric"
                 maxLength={11}
                 value={bvn}
-                onChange={(e) => setBvn(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => {
+                  setBvn(e.target.value.replace(/\D/g, ""));
+                  clearFieldErrorIfActive("bvn");
+                }}
                 placeholder="11-digit BVN"
                 disabled={submitting}
-                className="w-full h-9 rounded-lg border border-border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                aria-invalid={errorField === "bvn"}
+                className={getInputClassName("bvn")}
               />
             </div>
 
@@ -316,12 +427,14 @@ export default function CreateAccountDialog({
                 inputMode="tel"
                 maxLength={15}
                 value={phonenumber}
-                onChange={(e) =>
-                  setPhonenumber(e.target.value.replace(/[^0-9+]/g, ""))
-                }
+                onChange={(e) => {
+                  setPhonenumber(e.target.value.replace(/[^0-9+]/g, ""));
+                  clearFieldErrorIfActive("phonenumber");
+                }}
                 placeholder="e.g., 08012345678"
                 disabled={submitting}
-                className="w-full h-9 rounded-lg border border-border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                aria-invalid={errorField === "phonenumber"}
+                className={getInputClassName("phonenumber")}
               />
             </div>
           </div>
@@ -338,10 +451,14 @@ export default function CreateAccountDialog({
               type="text"
               maxLength={200}
               value={narration}
-              onChange={(e) => setNarration(e.target.value)}
+              onChange={(e) => {
+                setNarration(e.target.value);
+                clearFieldErrorIfActive("narration");
+              }}
               placeholder="Optional narration for the virtual account"
               disabled={submitting}
-              className="w-full h-9 rounded-lg border border-border bg-muted/40 px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              aria-invalid={errorField === "narration"}
+              className={getInputClassName("narration")}
             />
           </div>
 
@@ -352,13 +469,19 @@ export default function CreateAccountDialog({
           )}
 
           {!isCheckingAccess && !hasOwnerAccess && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-500 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"
+            >
               Only the group creator can generate a virtual account for this group.
             </div>
           )}
 
           {formError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-500 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"
+            >
               {formError}
             </div>
           )}

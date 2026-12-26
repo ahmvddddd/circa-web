@@ -28,7 +28,8 @@ export const ENDPOINTS = {
   },
   TRANSACTIONS: {
     WITHDRAWAL_REQUEST: `${API_BASE_URL}/api/v1/transactions/withdrawal-request`,
-    WITHDRAW_EXECUTE: (id: string) => `${API_BASE_URL}/api/v1/transactions/withdraw/${id}/execute`,
+    WITHDRAW_EXECUTE: (id: string) =>
+      `${API_BASE_URL}/api/v1/transactions/withdraw/${encodeURIComponent(id)}/execute`,
     APPROVE_WITHDRAWAL: (withdrawalId: string) =>
       `${API_BASE_URL}/api/v1/transactions/${withdrawalId}/approve`,
     DECLINE_WITHDRAWAL: (withdrawalId: string) =>
@@ -39,5 +40,7 @@ export const ENDPOINTS = {
       `${API_BASE_URL}/api/v1/transactions/${withdrawalId}/withdrawal-details`,
     INIT_DEPOSIT: (groupId: string) =>
       `${API_BASE_URL}/api/v1/deposits/${groupId}/init`,
+    DEPOSIT_BY_TOKEN: (token: string) =>
+      `/api/v1/deposits/by-token/${encodeURIComponent(token)}`,
   },
 } as const;

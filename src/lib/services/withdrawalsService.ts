@@ -5,6 +5,9 @@ import {
   Withdrawal,
   CreateWithdrawalRequestPayload,
   CreateWithdrawalRequestResponse,
+  ExecuteWithdrawalPayload,
+  ExecuteWithdrawalResponse,
+  ExecuteWithdrawalResult,
 } from "@/types/withdrawals";
 
 export interface PaginationMeta {
@@ -52,6 +55,37 @@ export const withdrawalsService = {
     return {
       message: json?.message ?? "Withdrawal request successfully created",
       withdrawal,
+    };
+  },
+
+  async executeWithdrawal(
+    withdrawalId: string,
+    payload: ExecuteWithdrawalPayload
+  ): Promise<ExecuteWithdrawalResponse> {
+    const cleanPayload: ExecuteWithdrawalPayload = {
+      pin: payload.pin.trim(),
+    };
+
+    const response = await apiClient(
+      ENDPOINTS.TRANSACTIONS.WITHDRAW_EXECUTE(withdrawalId.trim()),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(cleanPayload),
+      }
+    );
+    console.log(response);
+
+    const json = await response.json();
+    const result: ExecuteWithdrawalResult = json?.data ?? json;
+    console.log(response);
+
+    return {
+      success: json?.success ?? true,
+      message: json?.message ?? "Simulated withdrawal executed successfully.",
+      data: result,
     };
   },
 
